@@ -24,6 +24,12 @@ ClippingRectangle {
 
     color: "transparent"
 
+    TextMetrics {
+        id: nameWidth
+        text: root.text
+        font: original.font
+    }
+
     Text {
         id: original
 
@@ -36,7 +42,7 @@ ClippingRectangle {
     }
 
     Loader {
-        active: original.width > root.maxWidth
+        active: nameWidth.width > root.maxWidth
         sourceComponent: Text {
             id: duplicate
 
@@ -48,7 +54,7 @@ ClippingRectangle {
             font.family: root.fontFamily
 
             SequentialAnimation {
-                running: original.width > root.maxWidth
+                running: nameWidth.width > root.maxWidth
                 loops: Animation.Infinite
 
                 NumberAnimation {
@@ -67,7 +73,7 @@ ClippingRectangle {
             }
 
             SequentialAnimation {
-                running: original.width > root.maxWidth
+                running: nameWidth.width > root.maxWidth
                 loops: Animation.Infinite
 
                 NumberAnimation {

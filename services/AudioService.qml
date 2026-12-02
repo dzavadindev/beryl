@@ -144,7 +144,7 @@ Singleton {
 
             const key = appKey(node);
             if (!_groupStates[key])
-                _groupStates[key] = { volume: 1, name: appName(node) };
+                _groupStates[key] = { volume: 1, name: appName(node), muted: false };
             else
                 _groupStates[key].name = appName(node);
 
@@ -186,7 +186,7 @@ Singleton {
 
             if (!grouped[stream.key]) {
                 const level = _groupStates[stream.key];
-                grouped[stream.key] = { key: stream.key, name: level.name, volume: level.volume, streams: [] };
+                grouped[stream.key] = { key: stream.key, name: level.name, volume: level.volume, muted: level.muted, streams: [] };
             }
             grouped[stream.key].streams.push({ id: node.id, node: node, relativeVolume: stream.relativeVolume });
         }
@@ -206,6 +206,19 @@ Singleton {
         }
     }
 
+    function setGroupMuted(key: string, muted: bool) {
+        const group = _groupStates[key];
+        if (!group || group.muted === muted)
+            return;
+
+        group.muted = muted;
+        publishGroups();
+        for (const stream of Object.values(_streamStates)) {
+            if (stream.key === key)
+                applyStreamVolume(stream);
+        }
+    }
+
     function setStreamRelativeVolume(id: int, value: real) {
         const stream = _streamStates[id];
         if (!stream)
@@ -217,7 +230,8 @@ Singleton {
     }
 
     function applyStreamVolume(stream, force = false) {
-        const target = _groupStates[stream.key].volume * stream.relativeVolume;
+        const group = _groupStates[stream.key];
+        const target = group.muted ? 0 : group.volume * stream.relativeVolume;
         if (!stream.node.audio || (!force && stream.awaitingConfirmation && Math.abs(stream.expectedVolume - target) < volumeWriteEpsilon)
                 || Math.abs(stream.node.audio.volume - target) < volumeWriteEpsilon)
             return;
@@ -246,6 +260,10 @@ Singleton {
                 applyStreamVolume(stream, true);
             return;
         }
+        const group = _groupStates[stream.key];
+        if (Math.abs(reported - (group.muted ? 0 : group.volume * stream.relativeVolume)) < volumeWriteEpsilon)
+            return;
+
         // A value we did not write is an application request, even if a previous
         // group write has not been confirmed yet. Re-apply the cap immediately.
         stream.awaitingConfirmation = false;

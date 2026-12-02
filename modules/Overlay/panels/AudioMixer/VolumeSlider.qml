@@ -11,9 +11,15 @@ import qs.services
 Row {
     id: root
 
-    required property PW.PwNodeAudio audio
-    required property PW.PwNode node
-    required property string category
+    property PW.PwNodeAudio audio: null
+    property PW.PwNode node: null
+    property string category: ""
+    property bool externallyControlled: false
+    property real value: audio ? audio.volume : 1
+    property real trackWidth: Appearance.elementSize.audioMixer_sliderWidth
+    property real trackThickness: Appearance.elementSize.audioMixer_sliderThickness
+
+    signal volumeRequested(real volume)
 
     readonly property bool supportsDefaultSelection: category === "playbacks" || category === "mics"
     readonly property bool isDefaultNode: root.supportsDefaultSelection && AudioService.isDefaultNode(root.node, root.category)
@@ -42,7 +48,11 @@ Row {
     }
     onAudioChanged: {
         if (animateDisplay)
-            resetFromAudio();
+            resetFromValue();
+    }
+    onValueChanged: {
+        if (animateDisplay)
+            syncFromValue();
     }
 
     Behavior on displayedPosition {
@@ -55,7 +65,7 @@ Row {
         }
     }
 
-    Component.onCompleted: resetFromAudio()
+    Component.onCompleted: resetFromValue()
 
     spacing: Appearance.padding.sm
 
@@ -87,8 +97,8 @@ Row {
     ClippingRectangle {
         id: volumeTrack
 
-        implicitWidth: Appearance.elementSize.audioMixer_sliderWidth
-        implicitHeight: Appearance.elementSize.audioMixer_sliderThickness
+        implicitWidth: root.trackWidth
+        implicitHeight: root.trackThickness
         radius: height / 2
         color: "transparent"
 
@@ -115,7 +125,7 @@ Row {
 
         MouseArea {
             anchors.fill: parent
-            enabled: !!root.audio
+            enabled: !!root.audio || root.externallyControlled
             preventStealing: true
 
             onPressed: mouse => {
@@ -162,13 +172,6 @@ Row {
         }
     }
 
-    Connections {
-        target: root.audio
-
-        function onVolumeChanged() {
-            root.syncFromAudio();
-        }
-    }
 
     Timer {
         id: volumeFlush
@@ -203,7 +206,7 @@ Row {
 
         onTriggered: {
             root.awaitingConfirmation = false;
-            root.syncFromAudio();
+            root.syncFromValue();
         }
     }
 
@@ -211,7 +214,7 @@ Row {
         return Math.max(0, Math.min(1, value));
     }
 
-    function resetFromAudio() {
+    function resetFromValue() {
         volumeFlush.stop();
         volumeConfirmation.stop();
         motionSample.stop();
@@ -223,18 +226,18 @@ Row {
         awaitingConfirmation = false;
         lastSentVolume = -1;
         animateDisplay = false;
-        requestedVolume = audio ? clampVolume(audio.volume) : 1;
+        requestedVolume = clampVolume(value);
         pendingVolume = requestedVolume;
         sampledVolume = requestedVolume;
         displayedPosition = requestedVolume;
         animateDisplay = true;
     }
 
-    function syncFromAudio() {
-        if (!audio || dragging)
+    function syncFromValue() {
+        if (dragging)
             return;
 
-        const reportedVolume = clampVolume(audio.volume);
+        const reportedVolume = clampVolume(value);
         if (awaitingConfirmation) {
             // Ignore older write responses until the final volume is confirmed.
             if (Math.abs(reportedVolume - requestedVolume) > volumeWriteEpsilon)
@@ -246,7 +249,7 @@ Row {
     }
 
     function requestFromX(x: real) {
-        if (!audio || volumeTrack.width <= 0)
+        if ((!audio && !externallyControlled) || volumeTrack.width <= 0)
             return;
 
         requestedVolume = clampVolume(x / volumeTrack.width);
@@ -279,13 +282,16 @@ Row {
     }
 
     function flushPendingVolume(force: bool) {
-        if (!audio)
+        if (!audio && !externallyControlled)
             return;
 
         if (!force && Math.abs(pendingVolume - lastSentVolume) < volumeWriteEpsilon)
             return;
 
-        audio.volume = pendingVolume;
+        if (audio)
+            audio.volume = pendingVolume;
+        else
+            volumeRequested(pendingVolume);
         lastSentVolume = pendingVolume;
     }
 }
