@@ -13,6 +13,7 @@ Singleton {
     readonly property FontProps font: FontProps {}
     readonly property BorderWidth borderWidth: BorderWidth {}
     readonly property ElementSize elementSize: ElementSize {}
+    readonly property int networkErrorDuration: 3000
 
     // Colors -------------------------------------
     component Colors: QtObject {
@@ -34,6 +35,8 @@ Singleton {
         readonly property int notificationListItem_height: 100
         readonly property int wallpaperCarousel_height: 110
         readonly property int wallpaperCarousel_width: 500
+        readonly property int networkPanelWidth: 380
+        readonly property int networkPanelHeight: 420
     }
 
     // Border Width -------------------------------

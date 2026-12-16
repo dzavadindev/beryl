@@ -56,7 +56,7 @@ Singleton {
     }
 
     function isKnownPanel(id: string): bool {
-        return id === panel.audioMixer || id === panel.notificationCenter || id === panel.wallpaperCarousel || id === panel.powerMenu;
+        return id === panel.audioMixer || id === panel.notificationCenter || id === panel.wallpaperCarousel || id === panel.powerMenu || id === panel.network;
     }
 
     component Panel: QtObject {
@@ -64,5 +64,6 @@ Singleton {
         readonly property string notificationCenter: "notification_center"
         readonly property string wallpaperCarousel: "wallpaper_carousel"
         readonly property string powerMenu: "power_menu"
+        readonly property string network: "network"
     }
 }

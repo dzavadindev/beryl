@@ -86,6 +86,10 @@ StyledWindow {
                 anchors.verticalCenter: parent.verticalCenter
             }
 
+            Network {
+                anchors.verticalCenter: parent.verticalCenter
+            }
+
             KeyboardLayout {
                 id: layout
             }

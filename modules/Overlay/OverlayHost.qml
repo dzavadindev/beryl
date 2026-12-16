@@ -11,6 +11,7 @@ import qs.components.surfaces
 import qs.config
 import qs.services
 
+import "panels/Network"
 import "panels/AudioMixer"
 import "panels/Notifications"
 import "panels/PowerMenu"
@@ -33,12 +34,13 @@ StyledWindow {
     focusable: OverlayManager.isOpen
     WlrLayershell.keyboardFocus: OverlayManager.isOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
+    readonly property bool networkActive: OverlayManager.isActive(OverlayManager.panel.network)
     readonly property bool audioMixerActive: OverlayManager.isActive(OverlayManager.panel.audioMixer)
     readonly property bool notificationCenterActive: OverlayManager.isActive(OverlayManager.panel.notificationCenter)
     readonly property bool powerMenuActive: OverlayManager.isActive(OverlayManager.panel.powerMenu)
     readonly property bool wallpaperCarouselActive: OverlayManager.isActive(OverlayManager.panel.wallpaperCarousel)
 
-    readonly property list<PanelSurface> managedSurfaces: [wallpaperCarouselSurface, audioMixerSurface, notificationCenterSurface, powerMenuSurface]
+    readonly property list<PanelSurface> managedSurfaces: [wallpaperCarouselSurface, audioMixerSurface, notificationCenterSurface, powerMenuSurface, networkSurface]
     readonly property PanelSurface activeSurface: managedSurfaces.find(surface => surface.open) ?? null
 
     FocusScope {
@@ -68,6 +70,13 @@ StyledWindow {
     }
 
     mask: Region {
+        Region {
+            x: root.networkActive ? networkSurface.x : 0
+            y: root.networkActive ? networkSurface.y : 0
+            width: root.networkActive ? networkSurface.width : 0
+            height: root.networkActive ? networkSurface.height : 0
+        }
+
         Region {
             x: root.audioMixerActive ? audioMixerSurface.x : 0
             y: root.audioMixerActive ? audioMixerSurface.y : 0
@@ -135,6 +144,25 @@ StyledWindow {
         WallpaperCarouselPanel {
             id: wallpaperCarouselPanel
         }
+    }
+
+    EdgeSlideSurface {
+        id: networkSurface
+
+        managedPanelId: OverlayManager.panel.network
+        open: root.networkActive
+        closeOnAnyKeypress: true
+        hostWidth: root.width
+        hostHeight: root.height
+
+        function shouldCloseOnKeypress(event): bool {
+            return event.key === Qt.Key_Escape;
+        }
+
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: Appearance.padding.md
+
+        NetworkPanel {}
     }
 
     EdgeSlideSurface {
