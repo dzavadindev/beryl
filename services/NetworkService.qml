@@ -22,13 +22,15 @@ Singleton {
         return available;
     }
     readonly property var connectedNetworks: networks.filter(network => network.connected)
-    readonly property var knownNetworks: networks.filter(network => !network.connected && network.known)
-    readonly property var unknownNetworks: networks.filter(network => !network.connected && !network.known)
+    readonly property var knownNetworks: networks.filter(network => !network.connected && network.known && network !== pendingUnknownNetwork)
+    readonly property var unknownNetworks: networks.filter(network => !network.connected && (!network.known || network === pendingUnknownNetwork))
     readonly property var connectedWifi: connectedNetworks.find(network => network.device.type === DeviceType.Wifi) ?? null
     readonly property bool connectedWired: connectedNetworks.some(network => network.device.type === DeviceType.Wired)
     readonly property bool scanActive: OverlayManager.isActive(OverlayManager.panel.network)
 
     property var pendingNetwork: null
+    // NetworkManager may save a new profile before its connection attempt finishes.
+    property var pendingUnknownNetwork: null
     property bool pendingTargetConnected: false
     property bool pendingShouldPrompt: false
     property var errorNetwork: null
@@ -80,6 +82,7 @@ Singleton {
         promptNetwork = null;
         pendingTargetConnected = true;
         pendingShouldPrompt = password !== undefined;
+        pendingUnknownNetwork = !network.known && !network.connected ? network : null;
         pendingNetwork = network;
 
         if (password !== undefined)
@@ -103,7 +106,7 @@ Singleton {
     function failureMessage(reason) {
         switch (reason) {
         case ConnectionFailReason.NoSecrets:
-            return pendingShouldPrompt ? "Incorrect password. Try again." : "Saved credentials unavailable.";
+            return pendingShouldPrompt ? "Incorrect password.\nTry again." : "Saved credentials unavailable.";
         case ConnectionFailReason.WifiAuthTimeout:
             return "Wi-Fi authentication timed out.";
         case ConnectionFailReason.WifiNetworkLost:
@@ -122,6 +125,7 @@ Singleton {
         errorMessage = reason;
         promptNetwork = offerPassword ? pendingNetwork : null;
         errorNetwork = pendingNetwork;
+        pendingUnknownNetwork = null;
         pendingNetwork = null;
     }
 
@@ -130,8 +134,10 @@ Singleton {
         ignoreUnknownSignals: true
 
         function onConnectedChanged() {
-            if (root.pendingNetwork && root.pendingNetwork.connected === root.pendingTargetConnected)
+            if (root.pendingNetwork && root.pendingNetwork.connected === root.pendingTargetConnected) {
                 root.pendingNetwork = null;
+                root.pendingUnknownNetwork = null;
+            }
         }
 
         function onConnectionFailed(reason) {
@@ -148,7 +154,7 @@ Singleton {
 
     Timer {
         running: root.errorNetwork !== null
-        interval: Appearance.networkErrorDuration
+        interval: Config.networkErrorDuration
         onTriggered: root.errorNetwork = null
     }
 }

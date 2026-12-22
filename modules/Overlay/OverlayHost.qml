@@ -151,18 +151,29 @@ StyledWindow {
 
         managedPanelId: OverlayManager.panel.network
         open: root.networkActive
-        closeOnAnyKeypress: true
+        closeOnAnyKeypress: !networkPanel.passwordFocused
         hostWidth: root.width
         hostHeight: root.height
-
-        function shouldCloseOnKeypress(event): bool {
-            return event.key === Qt.Key_Escape;
-        }
 
         anchors.bottom: parent.bottom
         anchors.bottomMargin: Appearance.padding.md
 
-        NetworkPanel {}
+        NetworkPanel { id: networkPanel }
+    }
+
+    Connections {
+        target: networkPanel
+
+        function onPasswordFocusedChanged() {
+            if (networkPanel.passwordFocused)
+                return;
+
+            // Restore close-on-keypress after the current input event (not during Enter submission).
+            Qt.callLater(() => {
+                if (root.networkActive && !networkPanel.passwordFocused)
+                    keyEventScope.forceActiveFocus();
+            });
+        }
     }
 
     EdgeSlideSurface {

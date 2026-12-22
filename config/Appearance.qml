@@ -13,7 +13,6 @@ Singleton {
     readonly property FontProps font: FontProps {}
     readonly property BorderWidth borderWidth: BorderWidth {}
     readonly property ElementSize elementSize: ElementSize {}
-    readonly property int networkErrorDuration: 3000
 
     // Colors -------------------------------------
     component Colors: QtObject {

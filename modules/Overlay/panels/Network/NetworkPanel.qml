@@ -11,6 +11,24 @@ import qs.services
 Rectangle {
     id: root
 
+    property Item focusedPasswordInput: null
+    readonly property bool passwordFocused: focusedPasswordInput !== null && focusedPasswordInput.activeFocus
+    property var expandedNetwork: null
+
+    Connections {
+        target: NetworkService
+
+        function onErrorNetworkChanged() {
+            if (NetworkService.errorNetwork)
+                root.expandedNetwork = NetworkService.errorNetwork;
+        }
+
+        function onPendingNetworkChanged() {
+            if (!NetworkService.pendingNetwork && !NetworkService.errorNetwork)
+                root.expandedNetwork = null;
+        }
+    }
+
     implicitWidth: Appearance.elementSize.networkPanelWidth
     implicitHeight: Appearance.elementSize.networkPanelHeight
     width: parent ? parent.width : implicitWidth
@@ -96,7 +114,6 @@ Rectangle {
         id: row
 
         required property var modelData
-        property bool localExpanded: false
         readonly property bool pending: NetworkService.pendingNetwork === modelData
         readonly property bool failed: NetworkService.errorNetwork === modelData
         readonly property bool personal: NetworkService.isPersonal(modelData)
@@ -104,18 +121,25 @@ Rectangle {
                                             && NetworkService.needsPassword(modelData) && !personal
         readonly property bool showPrompt: !failed && !pending && personal
                                            && (!modelData.known || NetworkService.promptNetwork === modelData)
-        readonly property bool expanded: localExpanded || failed || NetworkService.promptNetwork === modelData
+        readonly property bool expanded: root.expandedNetwork === modelData
 
         implicitHeight: header.height + reveal.height
         height: implicitHeight
 
+        function focusPrompt() {
+            Qt.callLater(() => {
+                if (row.expanded && row.showPrompt)
+                    passwordInput.forceActiveFocus();
+            });
+        }
+
         onShowPromptChanged: {
             if (showPrompt && expanded)
-                Qt.callLater(() => passwordInput.forceActiveFocus());
+                focusPrompt();
         }
         onExpandedChanged: {
             if (expanded && showPrompt)
-                Qt.callLater(() => passwordInput.forceActiveFocus());
+                focusPrompt();
         }
 
         Item {
@@ -184,11 +208,15 @@ Rectangle {
                     if (row.pending)
                         return;
                     if (row.expanded) {
-                        row.localExpanded = false;
+                        root.expandedNetwork = null;
                         if (NetworkService.promptNetwork === row.modelData)
                             NetworkService.promptNetwork = null;
                     } else {
-                        row.localExpanded = true;
+                        if (NetworkService.promptNetwork && NetworkService.promptNetwork !== row.modelData)
+                            NetworkService.promptNetwork = null;
+                        if (NetworkService.errorNetwork && NetworkService.errorNetwork !== row.modelData)
+                            NetworkService.errorNetwork = null;
+                        root.expandedNetwork = row.modelData;
                     }
                 }
             }
@@ -208,9 +236,13 @@ Rectangle {
 
             Item {
                 id: action
+                readonly property int buttonHeight: 36
+
                 y: Appearance.padding.xs
                 width: parent.width
-                height: 36
+                height: row.failed || row.unsupported
+                        ? Math.max(buttonHeight, errorText.implicitHeight + Appearance.padding.xs * 2)
+                        : buttonHeight
 
                 Rectangle {
                     anchors.fill: parent
@@ -276,18 +308,26 @@ Rectangle {
                         echoMode: TextInput.Password
                         enabled: row.showPrompt && row.expanded
                         clip: true
+                        onActiveFocusChanged: {
+                            if (activeFocus)
+                                root.focusedPasswordInput = passwordInput;
+                            else if (root.focusedPasswordInput === passwordInput)
+                                root.focusedPasswordInput = null;
+                        }
                         onAccepted: {
                             if (text.length === 0)
                                 return;
-                            NetworkService.connectNetwork(row.modelData, text);
+                            const password = text;
                             text = "";
-                            row.localExpanded = false;
+                            root.expandedNetwork = null;
                             focus = false;
+                            NetworkService.connectNetwork(row.modelData, password);
                         }
                     }
                 }
 
                 Text {
+                    id: errorText
                     anchors.fill: parent
                     verticalAlignment: Text.AlignVCenter
                     horizontalAlignment: Text.AlignHCenter
@@ -301,6 +341,7 @@ Rectangle {
                     visible: opacity > 0
                     Behavior on opacity { NumberAnimation { duration: 180 } }
                 }
+
             }
         }
     }
