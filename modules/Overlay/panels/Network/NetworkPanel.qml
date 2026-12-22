@@ -59,6 +59,7 @@ Rectangle {
                 title: "Recognized"
                 entries: NetworkService.knownNetworks
                 divider: true
+                allowForget: true
             }
 
             NetworkSection {
@@ -83,6 +84,7 @@ Rectangle {
         required property string title
         required property var entries
         property bool divider: false
+        property bool allowForget: false
 
         width: parent.width
         spacing: Appearance.padding.xs
@@ -106,7 +108,10 @@ Rectangle {
 
         Repeater {
             model: ScriptModel { values: section.entries }
-            delegate: NetworkRow { width: section.width }
+            delegate: NetworkRow {
+                width: section.width
+                allowForget: section.allowForget
+            }
         }
     }
 
@@ -114,6 +119,7 @@ Rectangle {
         id: row
 
         required property var modelData
+        property bool allowForget: false
         readonly property bool pending: NetworkService.pendingNetwork === modelData
         readonly property bool failed: NetworkService.errorNetwork === modelData
         readonly property bool personal: NetworkService.isPersonal(modelData)
@@ -246,6 +252,7 @@ Rectangle {
 
                 Rectangle {
                     anchors.fill: parent
+                    anchors.rightMargin: row.allowForget ? forgetButton.width + Appearance.padding.xs : 0
                     radius: Appearance.rounding.normal
                     color: Appearance.colors.primary_light
                     opacity: !row.failed && !row.showPrompt && !row.unsupported ? 1 : 0
@@ -277,6 +284,7 @@ Rectangle {
 
                 Rectangle {
                     anchors.fill: parent
+                    anchors.rightMargin: row.allowForget ? forgetButton.width + Appearance.padding.xs : 0
                     radius: Appearance.rounding.normal
                     color: Appearance.colors.primary_light
                     opacity: row.showPrompt ? 1 : 0
@@ -329,6 +337,7 @@ Rectangle {
                 Text {
                     id: errorText
                     anchors.fill: parent
+                    anchors.rightMargin: row.allowForget ? forgetButton.width + Appearance.padding.xs : 0
                     verticalAlignment: Text.AlignVCenter
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
@@ -342,6 +351,38 @@ Rectangle {
                     Behavior on opacity { NumberAnimation { duration: 180 } }
                 }
 
+                Rectangle {
+                    id: forgetButton
+                    visible: row.allowForget && opacity > 0
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: action.buttonHeight
+                    height: action.buttonHeight
+                    radius: width / 2
+                    color: Appearance.colors.primary_light
+                    opacity: row.failed ? 0 : NetworkService.pendingNetwork ? 0.5 : 1
+                    Behavior on opacity { NumberAnimation { duration: 180 } }
+
+                    MaterialIcon {
+                        anchors.centerIn: parent
+                        name: "delete"
+                        size: Appearance.font.size.md
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        enabled: !row.failed && NetworkService.pendingNetwork === null
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            if (NetworkService.promptNetwork === row.modelData)
+                                NetworkService.promptNetwork = null;
+                            if (NetworkService.errorNetwork === row.modelData)
+                                NetworkService.errorNetwork = null;
+                            root.expandedNetwork = null;
+                            row.modelData.forget();
+                        }
+                    }
+                }
             }
         }
     }

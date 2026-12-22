@@ -26,8 +26,7 @@ AnimatedColorRect {
         anchors.centerIn: parent
 
         MaterialIcon {
-            name: root.wifi ? NetworkService.wifiIcon(root.wifi.signalStrength)
-                            : NetworkService.connectedWired ? "lan" : "wifi_off"
+            name: root.wifi ? NetworkService.wifiIcon(root.wifi.signalStrength) : "wifi_off"
             size: Appearance.font.size.md
             weight: Font.Bold
             color: root.active ? Appearance.colors.primary : Appearance.colors.secondary
@@ -42,23 +41,6 @@ AnimatedColorRect {
             font.family: Appearance.font.family.mono
             elide: Text.ElideRight
             width: Math.min(implicitWidth, 170)
-        }
-
-        Rectangle {
-            visible: root.wifi !== null && NetworkService.connectedWired
-            anchors.verticalCenter: parent.verticalCenter
-            width: 1
-            height: Appearance.font.size.md
-            color: root.active ? Appearance.colors.primary : Appearance.colors.secondary
-            opacity: 0.6
-        }
-
-        MaterialIcon {
-            visible: root.wifi !== null && NetworkService.connectedWired
-            name: "lan"
-            size: Appearance.font.size.md
-            weight: Font.Bold
-            color: root.active ? Appearance.colors.primary : Appearance.colors.secondary
         }
     }
 }

@@ -86,7 +86,11 @@ StyledWindow {
                 anchors.verticalCenter: parent.verticalCenter
             }
 
-            Network {
+            WirelessNetwork {
+                anchors.verticalCenter: parent.verticalCenter
+            }
+
+            WiredNetwork {
                 anchors.verticalCenter: parent.verticalCenter
             }
 
